@@ -139,7 +139,11 @@ function buildDesk(THREE) {
   const canvas = document.createElement('canvas');
   canvas.id = 'desk';
   canvas.setAttribute('aria-hidden', 'true');
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  // Made here rather than by three.js, which logs an error when WebGL is missing.
+  const attributes = { alpha: true, antialias: true, depth: true, stencil: false };
+  const context = canvas.getContext('webgl2', attributes);
+  if (!context) throw new Error('WebGL unavailable');
+  const renderer = new THREE.WebGLRenderer({ canvas, context, ...attributes });
   renderer.setClearColor(0, 0);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -382,6 +386,17 @@ function buildDesk(THREE) {
     put(crayons[1], w + 165 * k, 0, h * 0.58 + 50 * k, 0.45);
     put(crayons[2], w + 120 * k, 0, h * 0.58 + 130 * k, -0.35);
     put(pencil, w - 20 * k, SHEET_Y, h - 42 * k, 0.16);
+    if (width < 700) {
+      // Little table shows beside the sheet on a phone, so bring things into view
+      // above its top edge, in its empty bottom margin and close along its sides.
+      put(mug, w * 0.34, SHEET_Y, -62);
+      put(rocket, -w * 0.6, 0, -40, 0.3);
+      put(blocks, -w - 100 * k, 0, h * 0.5, 0.35);
+      put(crayons[0], w + 62 * k, 0, h * 0.36, 1.2);
+      put(crayons[1], w + 75 * k, 0, h * 0.36 + 80 * k, 0.9);
+      put(crayons[2], w + 66 * k, 0, h * 0.72, -1.1);
+      put(pencil, w * 0.42, SHEET_Y, h - 36, 0.12);
+    }
 
     dusk.position.z = h / 2;
     dusk.scale.set(Math.max(3600, h * 2.4), Math.max(3600, h * 2.4), 1);
@@ -415,9 +430,12 @@ function buildDesk(THREE) {
 
   function placeCamera() {
     const near = height / 2 / Math.tan(FOV * Math.PI / 360); // one unit is exactly one CSS pixel
-    const pull = zoom <= 1 ? zoom * 0.62 : 0.62 + (zoom - 1) * 0.9;
-    const tilt = Math.min(zoom, 1) * 0.5;
-    const turn = smooth(0, 1, zoom) * 0.13 + yaw * Math.min(zoom, 1);
+    // The resting view stays close enough to read; zooming out further shows the whole table.
+    const phone = width < 700;
+    const rest = phone ? 0.24 : 0.26;
+    const pull = zoom <= 1 ? zoom * rest : rest + (zoom - 1) * (1.5 - rest);
+    const tilt = Math.min(zoom, 1) * (phone ? 0.3 : 0.36) + Math.max(0, zoom - 1) * 0.14;
+    const turn = smooth(0, 1, zoom) * (phone ? 0.05 : 0.09) + yaw * Math.min(zoom, 1);
     distance = near * (1 + pull);
     aim.set(0, SHEET_Y, scrollY + height / 2);
     camera.position.set(Math.sin(tilt) * Math.sin(turn), Math.cos(tilt), Math.sin(tilt) * Math.cos(turn)).multiplyScalar(distance).add(aim);
